@@ -290,8 +290,17 @@ const AFTER = {
   },
   photos() {
     if (!S.me) return;
-    live('photos', { n: 120 }, l => { const g = $('#pg'); if (!g) return; g.innerHTML = l.map(p => `<figure class="ph"><button class="im"><img src="${esc(p.thumb)}" alt="${esc(p.text || p.name + '님이 올린 사진')}" loading="lazy"></button><figcaption><span>${p.text ? `<b>${esc(p.text)}</b><br>` : ''}<span class="dim">${esc(p.name)}</span></span><span class="row"><button class="tag" data-l="${p.id}" aria-pressed="${(p.best || []).includes(S.me.uid)}">최고 ${(p.best || []).length || ''}</button>${p.uid === S.me.uid || isT() ? `<button class="tag" data-pd="${p.id}">지우기</button>` : ''}</span></figcaption></figure>`).join('') || '<p>아직 사진이 없어요. 첫 사진을 올려 주세요.</p>';
-      g.onclick = async e => { const b = e.target.closest('button'); if (!b) return; const i = [...g.children].indexOf(b.closest('.ph')), p = l[i]; if (b.dataset.l) S.toggle('photos', p.id, 'best', !(p.best || []).includes(S.me.uid)).catch(() => toast('지금은 누를 수 없어요.')); else if (b.dataset.pd) sure(b, async () => { await S.del('photos', p.id); p.blob && await S.delBlob(p.blob); }); else zoom(p.src || p.thumb, p.blob); }; });
+    let l = [], now = '';                                   // now: 크게 보고 있는 사진
+    const liked = p => (p.best || []).includes(S.me.uid), like = (b, p) => { b.textContent = `최고 ${(p.best || []).length || ''}`; b.setAttribute('aria-pressed', liked(p)); };
+    live('photos', { n: 120 }, x => { l = x; const g = $('#pg'); if (!g) return;
+      g.innerHTML = l.map(p => `<button class="ph" data-id="${esc(p.id)}"><img src="${esc(p.thumb)}" alt="${esc(p.text || p.name + '님이 올린 사진')}" loading="lazy">${(p.best || []).length ? `<span>최고 ${p.best.length}</span>` : ''}</button>`).join('') || '<p class="none">아직 사진이 없어요. 첫 사진을 올려 주세요.</p>';
+      const b = $('#zoom[open] #zl'), p = b && l.find(y => y.id === now); p && like(b, p); });
+    $('#pg').onclick = e => { const t = e.target.closest('.ph'), p = t && l.find(y => y.id === t.dataset.id); if (!p) return; now = p.id; zoom(p.src || p.thumb, p.blob);
+      const z = $('#zoom'), r = z.querySelector('.row');
+      r.insertAdjacentHTML('beforebegin', `<p class="cap">${p.text ? `<b>${esc(p.text)}</b> ` : ''}${esc(p.name)}</p>`);
+      r.insertAdjacentHTML('afterbegin', '<button class="btn p" id="zl"></button>'); like($('#zl'), p);
+      $('#zl').onclick = () => { const q = l.find(y => y.id === p.id); q && S.toggle('photos', p.id, 'best', !liked(q)).catch(() => toast('지금은 누를 수 없어요.')); };
+      if (p.uid === S.me.uid || isT()) { r.insertAdjacentHTML('beforeend', '<button class="btn p" id="zd">지우기</button>'); $('#zd').onclick = ev => sure(ev.currentTarget, async () => { await S.del('photos', p.id); z.close(); p.blob && await S.delBlob(p.blob); }); } };
   },
   talk() {
     if (!S.me) return; els.clear(); const t = $('#ct'); t.value = draft; t.oninput = () => { draft = t.value; ls.set('draft', draft); };
