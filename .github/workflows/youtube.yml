@@ -1,0 +1,19 @@
+name: 유튜브 최신 영상 가져오기
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/youtube.mjs
+      - run: |
+          git diff --quiet videos.json && exit 0
+          git config user.name "youtube-sync"
+          git config user.email "actions@users.noreply.github.com"
+          git commit -m "유튜브 최신 영상" videos.json
+          git push

@@ -1,0 +1,108 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function p(c, i) { return /databases/$(database)/documents/$(c)/$(i); }
+    function signed() { return request.auth != null; }
+    function hasMe() { return signed() && exists(p('members', request.auth.uid)); }
+    function me() { return get(p('members', request.auth.uid)).data; }
+    function codes() { return get(p('secret', 'codes')).data; }
+    function teacher() { return hasMe() && me().ok == true && me().role in ['teacher', 'admin']; }
+    function admin() { return hasMe() && me().ok == true && me().role == 'admin'; }   // 대표 선생님: 가입 승인, 비밀번호
+    // 선생님이 승인한(ok) 사람만. 승인을 거두거나 내보내면 그 즉시 권한이 사라진다
+    function member() { return hasMe() && me().ok == true; }
+    function mine() { return request.resource.data.uid == request.auth.uid && request.resource.data.name == me().name; }
+    function small(f, n) { return !(f in request.resource.data) || (request.resource.data[f] is string && request.resource.data[f].size() <= n); }
+    function onlyChanged(k) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(k); }
+
+    // ── 로그인 ──
+    match /secret/codes {
+      allow create: if signed() && !exists(p('secret', 'codes'))
+        && request.resource.data.admin is string && request.resource.data.admin.size() >= 6;
+      allow read, update: if admin();
+    }
+    match /teachers/{n} { allow read, write: if admin(); }        // 승인된 선생님 이름
+    match /roster/{n} { allow read, write: if teacher(); }        // 휴대폰 없는 친구 (출석부용)
+    function passed(d) {
+      return (d.role == 'admin' && d.code == codes().admin)
+        || (d.role == 'teacher' && d.code == codes().teacher && exists(p('teachers', d.name)));
+    }
+    match /joins/{u} {             // 비밀번호 확인용. 아무도 읽을 수 없다
+      allow create, update: if signed() && u == request.auth.uid
+        && request.resource.data.keys().hasOnly(['name', 'role', 'code']) && passed(request.resource.data);
+    }
+    match /members/{u} {
+      allow read: if signed() && (u == request.auth.uid || teacher());
+      allow create, update: if admin() || (signed() && u == request.auth.uid
+        && request.resource.data.keys().hasOnly(['name', 'role', 'ok', 'at'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 20
+        && ((request.resource.data.role in ['student', 'teacher'] && request.resource.data.ok == false)
+         || (exists(p('joins', u)) && passed(get(p('joins', u)).data)
+             && get(p('joins', u)).data.role == request.resource.data.role && get(p('joins', u)).data.name == request.resource.data.name)));
+      allow delete: if (signed() && u == request.auth.uid) || admin();
+    }
+
+    // ── 누구나 보는 것, 선생님만 쓰는 것 ──
+    match /settings/{i} { allow read: if true; allow write: if teacher(); }
+    match /notices/{i}  { allow read: if true; allow write: if teacher(); }
+    match /sermons/{i}  { allow read: if true; allow write: if teacher(); }
+    match /verses/{i}   { allow read: if true; allow write: if teacher(); }
+    match /videos/{i}   { allow read: if true; allow write: if teacher(); }
+    match /events/{i}   { allow read: if true; allow write: if teacher(); }
+
+    // ── 로그인한 사람만 ──
+    match /birthdays/{i} { allow read: if member(); allow write: if teacher(); }
+    match /chat/{i} {
+      allow read: if member();
+      allow create: if member() && mine() && small('text', 1000) && small('thumb', 200000)
+        && (!(request.resource.data.get('role', '') in ['teacher', 'admin']) || teacher())
+        && (teacher() || !(get(p('settings', 'site')).data.get('lock', false)));
+      allow update: if member() && onlyChanged(['amen', 'best', 'lol']);
+      allow delete: if member() && (resource.data.uid == request.auth.uid || teacher());
+    }
+    match /photos/{i} {
+      allow read: if member();
+      allow create: if member() && mine() && small('text', 200) && small('thumb', 200000);
+      allow update: if member() && onlyChanged(['best']);
+      allow delete: if member() && (resource.data.uid == request.auth.uid || teacher());
+    }
+    match /prayers/{i} {
+      allow read: if member();
+      allow create: if member() && small('text', 500)
+        && (mine() || (request.resource.data.uid == '' && request.resource.data.name == ''));
+      allow update: if member() && onlyChanged(['amen']);
+      allow delete: if member() && (resource.data.uid == request.auth.uid || teacher());
+    }
+    // 출석: 본인은 일요일 10시~13시(한국 시간)에 그날 것만 남길 수 있고, 선생님은 언제든 고칠 수 있다
+    match /attend/{i} {
+      function ms() { return request.time.toMillis() + 32400000; }
+      function day() { return math.floor(ms() / 86400000); }
+      allow read: if member() && (teacher() || resource.data.name == me().name);
+      allow create: if member() && request.resource.data.name == me().name
+        && request.resource.data.keys().hasOnly(['name', 'day', 'at'])
+        && request.resource.data.day == day() && i == string(day()) + '_' + me().name
+        && day() % 7 == 3
+        && ms() % 86400000 >= 36000000 && ms() % 86400000 < 46800000;
+      allow write: if teacher();
+    }
+    match /prayersT/{i} {           // 선생님에게만 보이는 기도제목
+      allow create: if member() && mine() && small('text', 500);
+      allow read, delete: if teacher();
+    }
+    match /reports/{i} {
+      allow create: if member() && mine();
+      allow read, delete: if teacher();
+    }
+    match /blobs/{i} {
+      allow read: if resource.data.pub == true || member();
+      allow create: if member() && request.resource.data.owner == request.auth.uid
+        && (request.resource.data.pub == false || teacher());
+      allow delete: if member() && (resource.data.owner == request.auth.uid || teacher());
+      match /parts/{k} {
+        allow read: if resource.data.pub == true || member();
+        allow create: if member() && request.resource.data.owner == request.auth.uid
+          && (request.resource.data.pub == false || teacher());
+        allow delete: if member() && (resource.data.owner == request.auth.uid || teacher());
+      }
+    }
+  }
+}
