@@ -35,7 +35,9 @@ const NEWYEAR = { id: 'ny2027', title: '2027 새해 복 많이 받으세요', te
 const HELLO = { id: 'hello', title: '주일에 만나요', text: `${C.when}, ${C.place}에서 예배해요.\n친구와 함께 와도 좋아요.`, popup: true, at: 0 };
 const notices = () => [...D.notices, ...(today() <= NEWYEAR.until ? [NEWYEAR] : []), ...(D.notices.length || today() <= NEWYEAR.until ? [] : [HELLO])];
 const verseOf = d => { const k = ymd(d), o = D.verses?.find(v => v.id === k); if (o) return [o.ref, o.text, o.easy || '']; const n = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(2027, 0, 1)) / 864e5); return VERSES[((n % VERSES.length) + VERSES.length) % VERSES.length]; };
-const verseBlock = d => { const v = verseOf(d), sv = ls.get('kept', []).includes(v[0]); return `<div><blockquote>${esc(v[1])}</blockquote><p class="ref">${esc(v[0])}</p>${v[2] ? `<p class="ez">${esc(v[2])}</p>` : ''}${v[3] ? `<details class="krv"><summary>개역한글로 보기</summary><p>${esc(v[3])}</p></details>` : ''}<div class="row"><button class="btn" data-card="${ymd(d)}">말씀 카드 저장</button><button class="btn p" data-keep="${esc(v[0])}" aria-pressed="${sv}">${sv ? '담아 둔 말씀' : '담아 두기'}</button></div></div>`; };
+const BK = {"창세기": "gen", "출애굽기": "exo", "여호수아": "jos", "시편": "psa", "잠언": "pro", "전도서": "ecc", "이사야": "isa", "예레미야": "jer", "예레미야애가": "lam", "스바냐": "zep", "마태복음": "mat", "요한복음": "jhn", "로마서": "rom", "고린도전서": "1co", "고린도후서": "2co", "갈라디아서": "gal", "에베소서": "eph", "빌립보서": "php", "골로새서": "col", "데살로니가전서": "1th", "디모데전서": "1ti", "히브리서": "heb", "야고보서": "jas", "베드로전서": "1pe", "요한일서": "1jn"};
+const snv = r => { const m = /^(\S+) (\d+):\d+/.exec(r), b = m && BK[m[1]]; return b ? `https://www.bskorea.or.kr/bible/korbibReadpage.php?version=SAENEW&book=${b}&chap=${m[2]}` : ''; };   // 새번역은 저작권이 있어 싣지 않고 공식 사이트로 잇는다
+const verseBlock = d => { const v = verseOf(d), sv = ls.get('kept', []).includes(v[0]); return `<div><blockquote>${esc(v[1])}</blockquote><p class="ref">${esc(v[0])}</p>${v[2] ? `<p class="ez">${esc(v[2])}</p>` : ''}${snv(v[0]) ? `<p class="snv"><a href="${snv(v[0])}" target="_blank" rel="noopener">새번역으로 읽기</a><span>대한성서공회 성경읽기, ${esc(v[0].split(' ').at(-1).replace(':', '장 '))}절</span></p>` : ''}<div class="row"><button class="btn" data-card="${ymd(d)}">말씀 카드 저장</button><button class="btn p" data-keep="${esc(v[0])}" aria-pressed="${sv}">${sv ? '담아 둔 말씀' : '담아 두기'}</button></div></div>`; };
 
 /* ── 화면들 ── */
 const V = {
@@ -73,7 +75,7 @@ const V = {
   word() {
     const d = V.wd || new Date(), k = ls.get('kept', []);
     return `<section class="band word"><div class="in"><div class="lb"><h1 style="font-size:clamp(26px,2.6vw,34px)">${ymd(d) === today() ? '오늘의 말씀' : '지난 말씀'}</h1><time>${mdw(ymd(d))}</time><div class="row"><button class="btn p s" data-wd="-1">어제 말씀</button>${ymd(d) < today() ? '<button class="btn p s" data-wd="1">다음 날</button>' : ''}</div></div>${verseBlock(d)}</div></section>
-<section class="band"><div class="in"><h2>담아 둔 말씀</h2>${k.length ? `<ul class="list">${k.map(r => { const v = VERSES.find(x => x[0] === r) || (D.verses || []).map(x => [x.ref, x.text]).find(x => x[0] === r); return v ? `<li><b>${esc(v[0])}</b><div>${esc(v[1])}</div></li>` : ''; }).join('')}</ul>` : '<p style="margin-top:14px">마음에 남는 말씀에서 ‘담아 두기’를 누르면 여기에 모여요. 이 기기에서만 보여요.</p>'}<p class="small" style="margin-top:22px">말씀은 이해하기 쉽게 홈페이지에서 풀어 쓴 글이에요. 정확한 본문은 ‘개역한글로 보기’나 성경책에서 확인해 주세요.</p></div></section>`;
+<section class="band"><div class="in"><h2>담아 둔 말씀</h2>${k.length ? `<ul class="list">${k.map(r => { const v = VERSES.find(x => x[0] === r) || (D.verses || []).map(x => [x.ref, x.text]).find(x => x[0] === r); return v ? `<li><b>${esc(v[0])}</b><div>${esc(v[1])}</div></li>` : ''; }).join('')}</ul>` : '<p style="margin-top:14px">마음에 남는 말씀에서 ‘담아 두기’를 누르면 여기에 모여요. 이 기기에서만 보여요.</p>'}<p class="small" style="margin-top:22px">성경 본문은 개역한글이에요. ‘새번역으로 읽기’를 누르면 대한성서공회 성경읽기로 이어져요.</p></div></section>`;
   },
   sermon() {
     const l = sermons();
@@ -231,7 +233,7 @@ async function verseCard(k) {
   await document.fonts.load('700 60px ' + F, v[1]).catch(() => {});
   g.fillStyle = bg; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.textBaseline = 'top'; 'letterSpacing' in g && (g.letterSpacing = '-2px');
   let z = 84, L; do { z -= 4; g.font = `700 ${z}px ${F}`; L = ['']; for (const w of v[1].split(' ')) { const t = L.at(-1) ? L.at(-1) + ' ' + w : w; g.measureText(t).width > W - 190 ? L.push(w) : L[L.length - 1] = t; } } while (L.length * z * 1.5 > 860 && z > 34);
-  L.forEach((t, n) => g.fillText(t, 92, 100 + n * z * 1.5)); g.fillRect(92, H - 250, W - 184, 2); g.font = `600 38px ${F}`; g.fillText(v[0] + (v[3] ? ' (쉬운 말)' : ''), 92, H - 205);
+  L.forEach((t, n) => g.fillText(t, 92, 100 + n * z * 1.5)); g.fillRect(92, H - 250, W - 184, 2); g.font = `600 38px ${F}`; g.fillText(v[0], 92, H - 205);
   const lg = new Image(); lg.src = 'img/logo.png'; await lg.decode().catch(() => {}); if (lg.width) { const o = document.createElement('canvas'); o.width = lg.width; o.height = lg.height; const x = o.getContext('2d'); x.drawImage(lg, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, o.width, o.height); const w = 250, h = w * lg.height / lg.width; g.drawImage(o, W - 92 - w, H - 205, w, h); }
   c.toBlob(b => save(b, `오늘의 말씀 ${k}.png`));
 }
