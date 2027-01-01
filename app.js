@@ -10,7 +10,7 @@ let tt; const toast = m => { const t = $('#toast'); t.textContent = m; t.hidden 
 const sunday = () => { const d = new Date(); if (d.getDay() === 0 && d.getHours() >= 13) d.setDate(d.getDate() + 1); d.setDate(d.getDate() + (7 - d.getDay()) % 7); return d; };
 const isA = () => S.me?.role === 'admin', isT = () => isA() || S.me?.role === 'teacher';
 
-const NAV = [['home', '처음'], ['worship', '예배'], ['word', '말씀'], ['sermon', '설교'], ['tube', '유튜브'], ['photos', '사진'], ['talk', '톡'], ['tree', '신앙나무'], ['give', '헌금'], ['pray', '기도'], ['calendar', '일정'], ['news', '공지']];
+const NAV = [['home', '처음'], ['worship', '예배'], ['word', '말씀'], ['sermon', '설교'], ['give', '헌금'], ['pray', '기도'], ['news', '공지'], ['calendar', '일정'], ['photos', '사진'], ['tube', '유튜브'], ['tree', '신앙나무'], ['talk', '톡']];
 let S, view = '', offs = [], D = { feed: [], videos: [], members: [], mine: [], mineOk: false, notices: [], sermons: [], events: [], settings: {}, verse: null };
 const live = (c, o, f) => offs.push(S.on(c, o, f));
 
