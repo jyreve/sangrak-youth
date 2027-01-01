@@ -382,7 +382,7 @@ function route(keep) {
 }
 function chrome() {
   const a = (k, t) => `<a href="#${k}" ${k === view ? 'aria-current="page"' : ''}>${t}</a>`;
-  $('#nav').innerHTML = NAV.slice(1, 9).map(x => a(...x)).join('');
+  $('#nav').innerHTML = NAV.slice(1).map(x => a(...x)).join('');
   $('#tabs').innerHTML = [['tree', '나무'], ['word', '말씀'], ['sermon', '설교'], ['talk', '톡'], ['give', '헌금']].map(x => a(...x)).join('') + '<button data-menu>전체</button>';
   $('#ml').innerHTML = [...NAV, ['teacher', '관리']].map(x => `<li>${a(...x)}</li>`).join('');
   $('#lg').textContent = S.me ? S.me.name + (isA() && waiting().length ? ` (신청 ${waiting().length})` : '') : S.pend ? '승인 기다리는 중' : '가입 / 로그인';
